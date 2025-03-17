@@ -6,6 +6,8 @@
 #include <stdbool.h>
 
 #define MAX_FILES 10  // Maximum number of files in the filesystem
+#define BLOCK_SIZE 256 // Size of each block in flash memory
+#define FILESYSTEM_SIZE (MAX_FILES * BLOCK_SIZE) // Total size of filesystem
 
 // File entry structure
 typedef struct {
@@ -18,6 +20,7 @@ typedef struct {
 typedef struct {
     FileEntry *entry;   // Pointer to the file entry in the file system
     uint32_t position;  // Current position in the file
+    char mode;          // 'r' for read, 'w' for write, 'a' for append
 } FS_FILE;
 
 FS_FILE* fs_open(const char* path, const char* mode);
@@ -25,6 +28,8 @@ void fs_close(FS_FILE* file);
 int fs_read(FS_FILE* file, void* buffer, int size);
 int fs_write(FS_FILE* file, const void* buffer, int size);
 int fs_seek(FS_FILE* file, long offset, int whence);
+void fs_list();
+int fs_delete(const char* path);
 
 //int fs_format(const char* path);
 //int fs_wipe(const char* path);
