@@ -4,14 +4,16 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-static FileEntry filesystem[MAX_FILES];
+static FileEntry filesystem[MAX_FILES]; // Array to store filesystem entries
 
-// Initializes the filesystem by marking all files as unused
+/**
+ * Initializes the filesystem by marking all files as unused
+ */
 void fs_init() {
     for (int i = 0; i < MAX_FILES; i++) {
-        filesystem[i].in_use = false;
-        filesystem[i].size = 0;
-        memset(filesystem[i].filename, 0, sizeof(filesystem[i].filename));
+        filesystem[i].in_use = false; // Mark entry as available
+        filesystem[i].size = 0; // Set file size to zero
+        memset(filesystem[i].filename, 0, sizeof(filesystem[i].filename)); // Clear filename
     }
 }
 
@@ -23,24 +25,26 @@ void fs_init() {
  * @return A pointer to the opened file, or NULL if an error occurred.
  */
 FS_FILE* fs_open(const char* path, const char* mode) {
+    // Check for existing file
     for (int i = 0; i < MAX_FILES; i++) {
         if (filesystem[i].in_use && strcmp(filesystem[i].filename, path) == 0) {
-            FS_FILE* file = malloc(sizeof(FS_FILE));
-            file->entry = &filesystem[i];
-            file->position = (mode[0] == 'a') ? file->entry->size : 0;
-            file->mode = mode[0];
+            FS_FILE* file = malloc(sizeof(FS_FILE)); // Allocate memory for file handle
+            file->entry = &filesystem[i]; // Point to filesystem entry
+            file->position = (mode[0] == 'a') ? file->entry->size : 0; // Set position based on mode
+            file->mode = mode[0]; // Store file mode
             return file;
         }
     }
     
+    // Create new file if in write or append mode
     if (mode[0] == 'w' || mode[0] == 'a') { // Create a new file if mode is write or append
         for (int i = 0; i < MAX_FILES; i++) {
             if (!filesystem[i].in_use) {
-                filesystem[i].in_use = true;
-                strncpy(filesystem[i].filename, path, sizeof(filesystem[i].filename));
-                filesystem[i].size = 0;
+                filesystem[i].in_use = true; // Mark entry as used
+                strncpy(filesystem[i].filename, path, sizeof(filesystem[i].filename)); // Copy filename
+                filesystem[i].size = 0; // Initialize size to zero
                 
-                FS_FILE* file = malloc(sizeof(FS_FILE));
+                FS_FILE* file = malloc(sizeof(FS_FILE)); // Allocate file handle
                 file->entry = &filesystem[i];
                 file->position = (mode[0] == 'a') ? file->entry->size : 0;
                 file->mode = mode[0];
@@ -48,7 +52,7 @@ FS_FILE* fs_open(const char* path, const char* mode) {
             }
         }
     }
-    return NULL;
+    return NULL; // No space available or file not found
 }
 
 /**
@@ -58,7 +62,7 @@ FS_FILE* fs_open(const char* path, const char* mode) {
  */
 void fs_close(FS_FILE* file) {
     if (file) {
-        free(file);
+        free(file); // Free the allocated file handle memory
     }
 }
 
@@ -76,13 +80,13 @@ int fs_read(FS_FILE* file, void* buffer, int size) {
         return -1;
     }
     if (file->position >= file->entry->size) {
-        return -1;
+        return -1; // End of file reached
     }
     if (file->position + size > file->entry->size) {
         size = file->entry->size - file->position; // Adjust size to not read beyond file content
     }
-    flash_read_safe((file->entry - filesystem) * BLOCK_SIZE + file->position, buffer, size);
-    file->position += size;
+    flash_read_safe((file->entry - filesystem) * BLOCK_SIZE + file->position, buffer, size); // Read from flash
+    file->position += size; // Update file position
     return size;
 }
 
@@ -100,11 +104,11 @@ int fs_write(FS_FILE* file, const void* buffer, int size) {
         return -1;
     }
     if (file->position + size > BLOCK_SIZE) {
-        return -1;
+        return -1; // Would exceed block size limit
     }
-    flash_write_safe((file->entry - filesystem) * BLOCK_SIZE + file->position, buffer, size);
-    file->position += size;
-    file->entry->size += size;
+    flash_write_safe((file->entry - filesystem) * BLOCK_SIZE + file->position, buffer, size); // Write to flash
+    file->position += size; // Update file position
+    file->entry->size += size; // Update file size
     return size;
 }
 
@@ -119,9 +123,9 @@ int fs_write(FS_FILE* file, const void* buffer, int size) {
 int fs_seek(FS_FILE* file, long offset, int whence) {
     if (!file) return -1;
     int new_position;
-    if (whence == SEEK_SET) new_position = offset;
-    else if (whence == SEEK_CUR) new_position = file->position + offset;
-    else if (whence == SEEK_END) new_position = file->entry->size + offset;
+    if (whence == SEEK_SET) new_position = offset; // Set absolute position
+    else if (whence == SEEK_CUR) new_position = file->position + offset; // Offset from current
+    else if (whence == SEEK_END) new_position = file->entry->size + offset; // Offset from end
     else return -1; // Invalid whence
 
     if (new_position < 0 || new_position > file->entry->size) {
@@ -131,21 +135,30 @@ int fs_seek(FS_FILE* file, long offset, int whence) {
     return 0;
 }
 
+/**
+ * Lists all files currently stored in the filesystem
+ */
 void fs_list() {
     printf("\nFiles in Filesystem:\n");
     for (int i = 0; i < MAX_FILES; i++) {
         if (filesystem[i].in_use) {
-            printf("%s (Size: %d bytes)\n", filesystem[i].filename, filesystem[i].size);
+            printf("%s (Size: %d bytes)\n", filesystem[i].filename, filesystem[i].size); // Print file info
         }
     }
 }
 
+/**
+ * Deletes a file with the specified path from the filesystem
+ *
+ * @param path The path of the file to delete
+ * @return 0 if successful, -1 if file not found
+ */
 int fs_delete(const char* path) {
     for (int i = 0; i < MAX_FILES; i++) {
         if (filesystem[i].in_use && strcmp(filesystem[i].filename, path) == 0) {
-            filesystem[i].in_use = false;
-            filesystem[i].size = 0;
-            memset(filesystem[i].filename, 0, sizeof(filesystem[i].filename));
+            filesystem[i].in_use = false; // Mark as unused
+            filesystem[i].size = 0; // Reset size
+            memset(filesystem[i].filename, 0, sizeof(filesystem[i].filename)); // Clear filename
             return 0; // Success
         }
     }

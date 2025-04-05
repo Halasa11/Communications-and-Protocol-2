@@ -58,12 +58,6 @@ Here is how the file is organized:
 │   ├── cap_fs/
 │   │   │
 │   │   ├── build/
-│   │   │   ├── 
-│   │   │   ├── 
-│   │   │   ├── 
-│   │   │   ├── 
-│   │   │   ├── 
-│   │   │   └── 
 │   │   │
 │   │   ├── cli.c
 │   │   ├── cli.h
@@ -460,7 +454,7 @@ make
 
 7. Drag the `.uf2` file and drop it in the connected pico flash drive.
 
-8. Open the terminal cmd app and run this command to to obtain the name and location of the pico, my output is `/dev/tty.usbmodem1201`:
+8. Open the terminal cmd app and run the following command to to obtain the name and location of the pico, my output is `/dev/tty.usbmodem1201`:
 
 ```bash
 ls /dev/tty.usb*
