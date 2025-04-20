@@ -215,22 +215,20 @@ There are 2 important files where the application will be created, a header file
 Starting off with the header file `filesystem.h`:
 
 ```c++
-#define MAX_FILES 10  // Maximum number of files in the filesystem
-#define BLOCK_SIZE 256 // Size of each block in flash memory
-#define FILESYSTEM_SIZE (MAX_FILES * BLOCK_SIZE) // Total size of filesystem
+#define MAX_FILES 10
+#define BLOCK_SIZE 256
+#define FILESYSTEM_SIZE (MAX_FILES * BLOCK_SIZE)
 
-// File entry structure
 typedef struct {
-    char filename[256];     // Path of the file
-    uint32_t size;      // Size of the file
-    bool in_use;        // Indicates if this file entry is in use
+    char filename[256];
+    uint32_t size;
+    bool in_use;
 } FileEntry;
 
-// File handle structure
 typedef struct {
-    FileEntry *entry;   // Pointer to the file entry in the file system
-    uint32_t position;  // Current position in the file
-    char mode;          // 'r' for read, 'w' for write, 'a' for append
+    FileEntry *entry;
+    uint32_t position;
+    char mode;
 } FS_FILE;
 
 FS_FILE* fs_open(const char* path, const char* mode);
@@ -267,7 +265,6 @@ Moving on to the implementation file `filesystem.c`, the filesystem is intialise
 ```c++
 static FileEntry filesystem[MAX_FILES];
 
-// Initializes the filesystem by marking all files as unused
 void fs_init() {
     for (int i = 0; i < MAX_FILES; i++) {
         filesystem[i].in_use = false;
@@ -338,7 +335,7 @@ int fs_read(FS_FILE* file, void* buffer, int size) {
         return -1;
     }
     if (file->position + size > file->entry->size) {
-        size = file->entry->size - file->position; // Adjust size to not read beyond file content
+        size = file->entry->size - file->position;
     }
     flash_read_safe((file->entry - filesystem) * BLOCK_SIZE + file->position, buffer, size);
     file->position += size;
@@ -393,10 +390,10 @@ int fs_seek(FS_FILE* file, long offset, int whence) {
     if (whence == SEEK_SET) new_position = offset;
     else if (whence == SEEK_CUR) new_position = file->position + offset;
     else if (whence == SEEK_END) new_position = file->entry->size + offset;
-    else return -1; // Invalid whence
+    else return -1;
 
     if (new_position < 0 || new_position > file->entry->size) {
-        return -1; // Out of bounds
+        return -1;
     }
     file->position = new_position;
     return 0;
@@ -429,10 +426,10 @@ int fs_delete(const char* path) {
             filesystem[i].in_use = false;
             filesystem[i].size = 0;
             memset(filesystem[i].filename, 0, sizeof(filesystem[i].filename));
-            return 0; // Success
+            return 0;
         }
     }
-    return -1; // File not found
+    return -1;
 }
 ```
 
