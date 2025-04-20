@@ -210,7 +210,7 @@ int main() {
 
 ## Part 2
 
-There are 2 important files where the application will be created, a header file `filesystem.h` and an implementation file `filesystem.c`. The `build` folder is where the application is made, the excutable file `my_blink.uf2` is the file that gets passed to the Pico flash memory; in order for the application to run in the Pico.
+There are 2 important files where the application will be created, a header file `filesystem.h` and an implementation file `filesystem.c`. The `build` folder is where the application is made, the excutable file `my_blink.uf2` is the file that gets passed to the Pico flash memory; in order for the application to run in the Pico. All comments from code have been removed from code snippets in this readme to improve readability and explanation, check the actual files for full comment documentation of the code.
 
 Starting off with the header file `filesystem.h`:
 
