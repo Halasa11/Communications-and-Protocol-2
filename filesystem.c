@@ -82,10 +82,18 @@ int fs_read(FS_FILE* file, void* buffer, int size) {
     if (file->position >= file->entry->size) {
         return -1; // End of file reached
     }
+    // Debugging
+    // printf("Debug: Reading from position %d\n", file->position);
     if (file->position + size > file->entry->size) {
         size = file->entry->size - file->position; // Adjust size to not read beyond file content
     }
     flash_read_safe((file->entry - filesystem) * BLOCK_SIZE + file->position, buffer, size); // Read from flash
+    // Debugging
+    // printf("Debug: Read %d bytes: ", size);
+    // for (int i = 0; i < size; i++) {
+    //     printf("%02x ", ((unsigned char*)buffer)[i]);
+    // }
+    // printf("\n");
     file->position += size; // Update file position
     return size;
 }
@@ -104,12 +112,31 @@ int fs_write(FS_FILE* file, const void* buffer, int size) {
         return -1;
     }
     if (file->position + size > BLOCK_SIZE) {
+        printf("Error: Write exceeds block size\n");
         return -1; // Would exceed block size limit
     }
-    flash_write_safe((file->entry - filesystem) * BLOCK_SIZE + file->position, buffer, size); // Write to flash
-    file->position += size; // Update file position
-    file->entry->size += size; // Update file size
-    return size;
+
+    uint32_t base_offset = (file->entry - filesystem) * BLOCK_SIZE;
+    uint8_t temp_buffer[BLOCK_SIZE];
+    int original_size = size; // Store original input size
+
+    // If append mode and file has existing data, read it first
+    if (file->mode == 'a' && file->entry->size > 0) {
+        flash_read_safe(base_offset, temp_buffer, file->entry->size);
+        memcpy(temp_buffer + file->entry->size, buffer, size);
+        size = file->entry->size + size; // Total size to write
+        buffer = temp_buffer; // Write the combined buffer
+        file->position = 0; // Start writing from the beginning
+    } else {
+        // For write mode, just use the provided buffer
+        memcpy(temp_buffer, buffer, size);
+    }
+
+    // printf("Debug: Writing %d bytes at position %d: %s\n", size, file->position, (char*)buffer);
+    flash_write_safe(base_offset + file->position, buffer, size); // Write to flash
+    file->position += original_size; // Update file position
+    file->entry->size = (file->mode == 'a') ? file->entry->size + original_size : original_size; // Update file size
+    return original_size;
 }
 
 /**
@@ -132,6 +159,8 @@ int fs_seek(FS_FILE* file, long offset, int whence) {
         return -1; // Out of bounds
     }
     file->position = new_position;
+    // Debugging
+    // printf("Debug: Seek to position %d\n", file->position);
     return 0;
 }
 

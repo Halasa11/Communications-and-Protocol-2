@@ -57,22 +57,22 @@ Here is how the file is organized:
 │   │
 │   ├── cap_fs/
 │   │   │
-│   │   ├── build/
+│   │   ├── build/                  Folder contains the compiled output, including my_blink.uf2, which is flashed to the Pico
 │   │   │
-│   │   ├── cli.c
-│   │   ├── cli.h
-│   │   ├── CMakeLists.txt
-│   │   ├── custom_fgets.c
-│   │   ├── custom_fgets.h
-│   │   ├── filesystem.c
-│   │   ├── filesystem.h
-│   │   ├── flash_ops.c
-│   │   ├── flash_ops.h
-│   │   ├── main.c
-│   │   ├── pico_sdk_import.cmake
-│   │   └── README.md       Project documentation and reflections
+│   │   ├── cli.c                   Code that handles user commands (like `open`, `write`) entered in the terminal, making the command-line interface work
+│   │   ├── cli.h                   Header file for `cli.c`, defining the structure of the command-handling function
+│   │   ├── CMakeLists.txt          File used to configure the build process with CMAKE and MAKE
+│   │   ├── custom_fgets.c          Code that improves how user input is read, handling things like backspace and ignoring invalid characters
+│   │   ├── custom_fgets.h          Header file for `custom_fgets.c`, defining the custom input-reading function
+│   │   ├── filesystem.c            Code that manages the filesystem, handling operations like opening, reading, writing, and deleting files
+│   │   ├── filesystem.h            Header file for `filesystem.c`, defining the filesystem structures and functions
+│   │   ├── flash_ops.c             Code that safely reads and writes data to the Pico’s flash memory, preventing errors
+│   │   ├── flash_ops.h             Header file for `flash_ops.c`, defining the flash memory read/write functions
+│   │   ├── main.c                  The main program file that starts the application, sets up USB communication, and runs the command loop
+│   │   ├── pico_sdk_import.cmake   File that helps include the Pico SDK in the project, needed for building Pico programs
+│   │   └── README.md               Project documentation and reflections
 │   │
-│   └── pico-sdk/
+│   └── pico-sdk/                   Pico SDK submodule
 ```
 
 ## Overview of Pico
@@ -357,16 +357,32 @@ int fs_write(FS_FILE* file, const void* buffer, int size) {
         return -1;
     }
     if (file->position + size > BLOCK_SIZE) {
+        printf("Error: Write exceeds block size\n");
         return -1;
     }
-    flash_write_safe((file->entry - filesystem) * BLOCK_SIZE + file->position, buffer, size);
-    file->position += size;
-    file->entry->size += size;
-    return size;
+
+    uint32_t base_offset = (file->entry - filesystem) * BLOCK_SIZE;
+    uint8_t temp_buffer[BLOCK_SIZE];
+    int original_size = size;
+
+    if (file->mode == 'a' && file->entry->size > 0) {
+        flash_read_safe(base_offset, temp_buffer, file->entry->size);
+        memcpy(temp_buffer + file->entry->size, buffer, size);
+        size = file->entry->size + size;
+        buffer = temp_buffer;
+        file->position = 0;
+    } else {
+        memcpy(temp_buffer, buffer, size);
+    }
+
+    flash_write_safe(base_offset + file->position, buffer, size);
+    file->position += original_size;
+    file->entry->size = (file->mode == 'a') ? file->entry->size + original_size : original_size;
+    return original_size;
 }
 ```
 
-First it ensures the file is open in `w` or `a` mode, if not it returns an error. Then it makes sure to prevent writing beyond `BLOCK_SIZE`. after that it calls `flash_write_safe()` to write and store data in flash. Finally, it updates the position to where it stopped writting and the size of the file to the amount of bytes that were written in the file.
+First it ensures the file is open in `w` or `a` mode, if not it returns an error. Then it makes sure to prevent writing beyond `BLOCK_SIZE` and returns an error. A temporary buffer `temp_buffer` is created to handle the data. If the mode is `a` and the file already has data (`file->entry->size > 0`), it reads the existing data into `temp_buffer` using `flash_read_safe()`, `appends` the new data from buffer to the end, adjusts the total `size`, and resets the `file->position` to 0 for writing the combined data. If the mode is `w` or the file is empty, it simply copies the new data into `temp_buffer`. The `flash_write_safe()` function then writes the data to flash memory at the appropriate offset. Finally, it updates the `file->position` by the original data size and sets the `file->entry->size` in append mode, it adds the new data size to the existing size, while in write mode, it sets the size to the new data size. The function returns the number of bytes written (`original_size`).
 
 Moving on to the seek function:
 
@@ -470,6 +486,17 @@ screen /dev/tty.usbmodem1201 115200
 
 Here is the expected output of program, I ran the commands inorder to test them:
 
-![Part 2 file output](part2.png)
+![Part 2 file output](part2-1.png)
+![Part 2 file output](part2-2.png)
+![Part 2 file output](part2-3.png)
+![Part 2 file output](part2-4.png)
+![Part 2 file output](part2-5.png)
+![Part 2 file output](part2-6.png)
 
 ### Reflection on the test results
+
+The test results validate the functionality of the simple filesystem implemented for the Raspberry Pi Pico's flash memory, successfully meeting the project objectives. The system supports all required operations: `open`, `close`, `read`, `write`, `seek`, `list`, and `delete`.
+
+**Functionality**: The `delete test.txt` command works as expected, removing the file, with the subsequent `list` command reflecting the updated filesystem (showing `test.txt` to `test10.txt`). The `open` command handles different modes (`r`, `w`, `a`) correctly e.g., open test.txt w succeeds, while open test11.txt w fails for reaching file limit, demonstrating proper error handling. Writing `Hello Omar` (10 bytes) and appending `this is pico` to `test.txt` results in a 23-byte file, which is accurately read back as `Hello Omar this is pico`. The `seek 10 0` followed by `read 13` correctly returns `this is pico`, confirming precise file positioning. Mode-specific errors, like attempting to `read` in write mode, are handled appropriately.
+
+**Challenges an limitations**: The main challenge was trying to implement the advanced file system using FAT table, as it was near impossible to make it work correctly and therefore I decided to stick with the simple file system.
